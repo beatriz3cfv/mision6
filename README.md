@@ -18,36 +18,23 @@ calcular en el cliente, sin API. Sería más rápido y con menos código, pero:
 - La conversión dejaría de ser un servicio reutilizable (cualquier cliente puede
   llamar a `/api/convertir`, no solo esta página);
 
-El coste extra es pequeño: `getTipo` usa `fetch` con `revalidate: 3600`, así
-que la API no vuelve a llamar a Frankfurter en cada conversión, sino que
-reutiliza la respuesta cacheada.
+El coste extra es pequeño, así que la API reutiliza la respuesta cacheada.
 
 ### 2. React Hook Form + Zod para un formulario de un solo campo
+El conversor usa `useForm` con `zodResolver`, y el Route Handler
+valida el cuerpo con el mismo esquema (`esquemaConversion.safeParse`).
 
-**Qué hice:** el conversor usa `useForm` con `zodResolver`, y el Route Handler
-valida el cuerpo con el mismo esquema (`esquemaConversion.safeParse`). Son tres
-dependencias nuevas para validar un número.
+Para un único input, React Hook Form es demasiado.
 
-**Por qué es discutible:** para un único input, RHF es una herramienta grande.
+La primera versión usaba `useActionState` + `useFormStatus` y validaba en el servidor con `if`
+manuales. Funcionaba, pero:
+- En el cliente solo existía el `required` del navegador, así que un −5 llegaba
+  hasta la API para que lo rechazara.
+- Las reglas estaban escritas en el servidor y no se compartían con el formulario.
 
-**Alternativa descartada:** la primera versión usaba `useActionState` +
-`useFormStatus` (React 19, sin dependencias) y validaba en el servidor con `if`
-manuales (`typeof cantidad !== "number" || !(cantidad > 0)`). Funcionaba, pero:
-- en el cliente solo existía el `required` del navegador, así que un −5 llegaba
-  hasta la API para que lo rechazara;
-- las reglas estaban escritas a mano en el servidor y no se compartían con el
-  formulario.
+Con Zod hay una sola fuente de verdad. El mismo esquema valida en el cliente y en el servidor.
 
-Con Zod hay una sola fuente de verdad. El mismo esquema valida en el cliente
-(error inmediato, sin petición) y en el servidor (nunca me fío del cliente). Si
-mañana cambia la regla, se cambia en un sitio.
-
-**Precio que asumo:** `z.coerce.number()` convierte a número cualquier cosa
-antes de validar. Es lo que permite aceptar el texto del input ("100"), pero
-también hace que, si alguien llama a la API con `"cantidad": true`, se
-interprete como 1 y se acepte. Lo dejo así a propósito: no rompe nada, y quedará
-cubierto como caso límite cuando añada los tests.
-
+El problema es que convierte a número cualquier cosa antes de validar. Quedará como caso cuando añada los tests.
 
 ## Deploy on Vercel
 
